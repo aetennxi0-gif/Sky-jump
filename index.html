@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#78c9ff">
+<title>Sky Jump ⭐</title>
+<style>
+*{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,Arial;background:#82d5ff;touch-action:none}
+#game{display:block;width:100vw;height:100dvh}
+.hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;color:#153b67;font-weight:800;font-size:17px;text-shadow:0 1px 0 #fff}
+.pill{background:#ffffffd9;border:2px solid #fff;border-radius:18px;padding:7px 12px;box-shadow:0 3px 10px #3678a533}
+.controls{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none}
+.controls button{pointer-events:auto;width:88px;height:72px;border:3px solid #fff;border-radius:22px;background:#2468c9;color:white;font-size:34px;font-weight:900;box-shadow:0 6px 0 #17458c;touch-action:none}
+.controls button:active{transform:translateY(4px);box-shadow:0 2px 0 #17458c}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#123b6655;padding:20px}
+.panel{width:min(340px,100%);background:#fff;border:4px solid #dff5ff;border-radius:26px;padding:24px;text-align:center;color:#183c67;box-shadow:0 12px 35px #17456b55}
+.panel h1{margin:0 0 8px;font-size:30px}.panel p{line-height:1.45}.panel button{border:0;border-radius:16px;padding:13px 24px;background:#ffbd35;color:#563400;font-weight:900;font-size:18px}
+.small{font-size:13px;color:#567}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+  <div class="pill">⭐ <span id="runStars">0</span></div>
+  <div class="pill">Высота: <span id="height">0</span></div>
+  <div class="pill">Всего ⭐ <span id="bank">0</span></div>
+</div>
+<div class="controls">
+  <button id="left" aria-label="Влево">◀</button>
+  <button id="right" aria-label="Вправо">▶</button>
+</div>
+<div class="overlay" id="overlay">
+ <div class="panel">
+  <h1>☁️ Sky Jump ⭐</h1>
+  <p>Прыгай всё выше по летающим доскам и собирай звёзды!</p>
+  <p><b>Управление:</b> удерживай ◀ или ▶.</p>
+  <button id="start">Начать игру</button>
+  <p class="small">Игра одиночная. Звёзды — внутриигровая валюта.</p>
+ </div>
+</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+(() => {
+ const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+ const runEl=document.getElementById('runStars'), heightEl=document.getElementById('height'), bankEl=document.getElementById('bank');
+ const overlay=document.getElementById('overlay'), startBtn=document.getElementById('start');
+ const tg=window.Telegram?.WebApp; try{tg?.ready();tg?.expand();}catch(e){}
+ let W=0,H=0, dpr=1, running=false, left=false,right=false, player, platforms=[], stars=[], camera=0, runStars=0, bestHeight=0, bank=Number(localStorage.getItem('skyjump_bank')||0), last=0;
+ bankEl.textContent=bank;
+ function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
+ addEventListener('resize',resize);resize();
+ function rand(a,b){return a+Math.random()*(b-a)}
+ function makePlatform(y){let p={x:rand(12,W-94),y,w:82,h:13};platforms.push(p);if(Math.random()<.58)stars.push({x:p.x+p.w/2,y:y-27,r:10,got:false});}
+ function reset(){runStars=0;camera=0;bestHeight=0;player={x:W/2-15,y:H-150,vx:0,vy:-10.5,w:30,h:34};platforms=[];stars=[];platforms.push({x:W/2-48,y:H-75,w:96,h:14});let y=H-150;while(y>-H*2){makePlatform(y);y-=rand(75,112);}updateHud();}
+ function updateHud(){runEl.textContent=runStars;heightEl.textContent=Math.floor(bestHeight/10);bankEl.textContent=bank;}
+ function endGame(){running=false;overlay.style.display='flex';overlay.querySelector('h1').textContent='Игра окончена';overlay.querySelector('p').innerHTML=`Ты собрал ⭐ <b>${runStars}</b><br>Высота: <b>${Math.floor(bestHeight/10)}</b>`;startBtn.textContent='Играть ещё';}
+ function start(){reset();running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop);}
+ function loop(t){if(!running)return;let dt=Math.min((t-last)/16.67,2);last=t;update(dt);draw();requestAnimationFrame(loop);}
+ function update(dt){
+   player.vx=(right?4.6:0)-(left?4.6:0);player.x+=player.vx*dt;
+   if(player.x>W)player.x=-player.w;if(player.x+player.w<0)player.x=W;
+   let oldY=player.y;player.vy+=.34*dt;player.y+=player.vy*dt;
+   if(player.vy>0){for(const p of platforms){if(oldY+player.h<=p.y+3&&player.y+player.h>=p.y&&player.x+player.w>p.x&&player.x<p.x+p.w){player.vy=-10.7;break;}}}
+   if(player.y-camera<H*.38){let shift=H*.38-(player.y-camera);camera+=shift;bestHeight+=shift;for(const p of platforms)p.y+=shift;for(const s of stars)s.y+=shift;}
+   for(const s of stars){if(!s.got&&Math.hypot(player.x+player.w/2-s.x,player.y+player.h/2-s.y)<25){s.got=true;runStars++;bank++;localStorage.setItem('skyjump_bank',bank);updateHud();}}
+   platforms=platforms.filter(p=>p.y<H+40);stars=stars.filter(s=>s.y<H+40&&!s.got);
+   let top=Math.min(...platforms.map(p=>p.y));while(top>-80){top-=rand(78,112);makePlatform(top);}
+   updateHud();if(player.y>H+30)endGame();
+ }
+ function draw(){
+   let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#72caff');g.addColorStop(1,'#e1f8ff');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+   // soft clouds
+   for(let i=0;i<7;i++){let x=(i*137+30)%W,y=(i*173+80-camera*.18)%(H+100);cloud(x,y);}
+   for(const p of platforms){ctx.fillStyle='#9b5b2d';round(p.x,p.y,p.w,p.h,6);ctx.fillStyle='#d99a52';round(p.x,p.y,p.w,5,4);ctx.fillStyle='#70401f';for(let x=p.x+12;x<p.x+p.w-5;x+=24){ctx.fillRect(x,p.y+7,3,4);}}
+   for(const s of stars){ctx.font='25px serif';ctx.textAlign='center';ctx.fillText('⭐',s.x,s.y+9);}
+   // player
+   ctx.fillStyle='#ff8c42';round(player.x,player.y,player.w,player.h,10);ctx.fillStyle='white';ctx.beginPath();ctx.arc(player.x+9,player.y+12,5,0,7);ctx.arc(player.x+21,player.y+12,5,0,7);ctx.fill();ctx.fillStyle='#193b60';ctx.beginPath();ctx.arc(player.x+10,player.y+12,2,0,7);ctx.arc(player.x+22,player.y+12,2,0,7);ctx.fill();ctx.fillStyle='#fff';round(player.x+9,player.y+23,13,4,2);
+ }
+ function round(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+ function cloud(x,y){ctx.fillStyle='#ffffffaa';ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.arc(x+18,y-8,23,0,7);ctx.arc(x+40,y,17,0,7);ctx.fill();}
+ function hold(id,on){const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();on(true);});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>on(false)));}
+ hold('left',v=>left=v);hold('right',v=>right=v);
+ addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')left=true;if(e.key==='ArrowRight'||e.key==='d')right=true;});
+ addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')left=false;if(e.key==='ArrowRight'||e.key==='d')right=false;});
+ startBtn.addEventListener('click',start);
+})();
+</script>
+</body>
+</html>
