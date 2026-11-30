@@ -1,0 +1,57 @@
+
+import os
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from telegram.ext import (
+    Application, CommandHandler, CallbackQueryHandler,
+    ContextTypes
+)
+
+TOKEN = os.getenv("BOT_TOKEN")
+CHANNEL = "@skyjampchanel"
+CHANNEL_LINK = "https://t.me/skyjampchanel"
+GAME_URL = "https://aetennxi0-gif.github.io/Sky-jump/"
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await check_subscription(update, context)
+
+async def check_subscription(update, context):
+    user_id = update.effective_user.id
+
+    try:
+        member = await context.bot.get_chat_member(CHANNEL, user_id)
+        subscribed = member.status in ("member", "administrator", "creator")
+    except Exception:
+        subscribed = False
+
+    if not subscribed:
+        keyboard = [
+            [InlineKeyboardButton("📢 Подписаться", url=CHANNEL_LINK)],
+            [InlineKeyboardButton("✅ Я подписался", callback_data="check")]
+        ]
+        await update.effective_message.reply_text(
+            "Чтобы играть в SKY JUMP, подпишись на наш канал!",
+            reply_markup=InlineKeyboardMarkup(keyboard)
+        )
+        return
+
+    keyboard = [[InlineKeyboardButton(
+        "🎮 Играть", web_app=WebAppInfo(url=GAME_URL)
+    )]]
+    await update.effective_message.reply_text(
+        "Добро пожаловать в SKY JUMP!",
+        reply_markup=InlineKeyboardMarkup(keyboard)
+    )
+
+async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    await check_subscription(update, context)
+
+def main():
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(button, pattern="^check$"))
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
