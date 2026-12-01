@@ -56,7 +56,7 @@
  function updateHud(){runEl.textContent=runStars;heightEl.textContent=Math.floor(bestHeight/10);bankEl.textContent=bank;}
  function endGame(){running=false;overlay.style.display='flex';overlay.querySelector('h1').textContent='Игра окончена';overlay.querySelector('p').innerHTML=`Ты собрал ⭐ <b>${runStars}</b><br>Высота: <b>${Math.floor(bestHeight/10)}</b>`;startBtn.textContent='Играть ещё';}
  function start(){reset();running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop);}
- function loop(t){if(!running)return;let dt=Math.min((t-last)/16.67,2);last=t;update(dt);draw();requestAnimationFrame(loop);}
+ function loop(t){if(!running)return;let dt=Math.min((t-last)/16.67,1.5);;last=t;update(dt);draw();requestAnimationFrame(loop);}
  function update(dt){
    player.vx=(right?4.6:0)-(left?4.6:0);player.x+=player.vx*dt;
    if(player.x>W)player.x=-player.w;if(player.x+player.w<0)player.x=W;
